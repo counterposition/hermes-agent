@@ -22,6 +22,12 @@
 
 <p align="center" dir="ltr"><strong>English</strong> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ur-pk.md">اردو</a></p>
 
+> **This is a maintained fork of [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent).** It carries fixes and enhancements that are unlikely to be reviewed upstream due to the volume of open PRs. Contributions are always welcome.
+
+### What's different in this fork
+
+---
+
 Hermes remembers your preferences, searches past conversations, and turns complex tasks into reusable skills. Run it on your laptop or a server and pick up the conversation from your phone.
 
 <details>
