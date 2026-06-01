@@ -44,7 +44,7 @@ def _wire(provider, base_url, model="m", rejected=()):
     ("mistral", "http://localhost:4000/openai/v1", "mistral-large-4", {"reasoning_content"}),
     ("custom", "api.mistral.ai/openai/v1", "mistral-large-4", {"reasoning_content"}),
     ("custom", "https://api.groq.com/openai/v1", "m", set()),
-    ("custom", "https://api.cerebras.ai/v1", "m", set()),
+    ("custom", "https://api.cerebras.ai/v1", "m", {"reasoning"}),
     ("fireworks", "https://api.fireworks.ai/inference/v1", "m", {"reasoning_content"}),
     # OpenRouter-format gateways, incl. the Portal (#118182 does not reproduce)
     ("nous", "https://inference-api.nousresearch.com/v1", "z-ai/glm-5.3",
