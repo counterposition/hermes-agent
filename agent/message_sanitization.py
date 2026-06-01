@@ -695,8 +695,12 @@ _LOCAL_CARRIERS = frozenset({RC, R})  # llama.cpp/SGLang read reasoning_content,
 
 _REASONING_CARRIER_ROUTES: tuple = (
     # (carriers, providers (lowered), hosts) — evidence per row in the PR body / FINDINGS.
-    (frozenset(), frozenset({"mistral", "groq", "cerebras", "sambanova"}),
-     ("mistral.ai", "groq.com", "cerebras.ai", "sambanova.ai", "hunyuan.cloud.tencent.com")),
+    (frozenset(), frozenset({"mistral", "groq", "sambanova"}),
+     ("mistral.ai", "groq.com", "sambanova.ai", "hunyuan.cloud.tencent.com")),
+    # Cerebras rejects reasoning_content/reasoning_details but its ChatMessage schema documents a
+    # history ``reasoning`` field (Qwen replays through it); the provider profile reshapes it per
+    # model (GLM/gpt-oss fold it into content).
+    (frozenset({R}), frozenset({"cerebras"}), ("cerebras.ai",)),
     # Fireworks' ChatMessage schema is additionalProperties:false with reasoning_content only.
     (frozenset({RC}), frozenset({"fireworks"}), ("fireworks.ai",)),
     # OpenRouter-format gateways read the unified array, the string and the alias.
@@ -946,6 +950,16 @@ def _apply_legacy_must_echo_pad(source_msg: dict, api_msg: dict) -> None:
         api_msg[RC] = reasoning
     else:
         api_msg[RC] = " "
+
+
+def copy_replay_reasoning(agent, source_msg: dict, api_msg: dict) -> None:
+    """Project reasoning onto an assistant replay copy: the provider profile's own replay format
+    first (``ProviderProfile.project_assistant_replay``), else the route's strip-vs-repad policy."""
+    from providers import get_provider_profile
+
+    profile = get_provider_profile(getattr(agent, "provider", ""))
+    if profile is None or not profile.project_assistant_replay(source_msg, api_msg, model=getattr(agent, "model", None)):
+        apply_reasoning_content_policy(source_msg, api_msg, *agent._reasoning_replay_route())
 
 
 def apply_reasoning_content_policy(

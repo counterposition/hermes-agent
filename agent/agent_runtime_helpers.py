@@ -2902,9 +2902,9 @@ def intent_ack_continuation_mode(agent) -> str:
 
 
 def copy_reasoning_content_for_api(agent, source_msg: dict, api_msg: dict) -> None:
-    """Forward reasoning fields onto an API replay message; policy lives in ``agent.message_sanitization.apply_reasoning_content_policy``."""
-    from agent.message_sanitization import apply_reasoning_content_policy
-    apply_reasoning_content_policy(source_msg, api_msg, *agent._reasoning_replay_route())
+    """Forward reasoning fields onto an API replay message; policy lives in ``agent.message_sanitization.copy_replay_reasoning``."""
+    from agent.message_sanitization import copy_replay_reasoning
+    copy_replay_reasoning(agent, source_msg, api_msg)
 
 
 def reapply_reasoning_echo_for_provider(agent, api_messages: list) -> int:
