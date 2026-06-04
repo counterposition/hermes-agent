@@ -8,7 +8,7 @@ def test_prompt_choice_escape_keeps_default_without_numbered_fallback(monkeypatc
     monkeypatch.setattr(
         setup_mod,
         "_curses_prompt_choice",
-        lambda question, choices, default=0, description=None: -1,
+        lambda question, choices, default=0, description=None, searchable=False: -1,
     )
     monkeypatch.setattr(
         "builtins.input",
@@ -26,7 +26,7 @@ def test_prompt_choice_enter_on_default_is_a_choice_not_a_skip(monkeypatch, caps
     monkeypatch.setattr(
         setup_mod,
         "_curses_prompt_choice",
-        lambda question, choices, default=0, description=None: default,
+        lambda question, choices, default=0, description=None, searchable=False: default,
     )
 
     assert setup_mod.prompt_choice("How do you want to power Hermes?", ["Free", "Key"], 0) == 0
@@ -37,7 +37,7 @@ def test_prompt_choice_cancel_reports_the_skip(monkeypatch, capsys):
     monkeypatch.setattr(
         setup_mod,
         "_curses_prompt_choice",
-        lambda question, choices, default=0, description=None: -1,
+        lambda question, choices, default=0, description=None, searchable=False: -1,
     )
 
     assert setup_mod.prompt_choice("Pick one", ["a", "b"], default=1) == 1
