@@ -2259,7 +2259,7 @@ def _try_openrouter(explicit_api_key: Optional[str | Callable[[], str]] = None, 
         return None, None
     logger.debug("Auxiliary client: OpenRouter")
     return _create_openai_client(
-        api_key=or_key, base_url=override_url or OPENROUTER_BASE_URL, default_headers=build_or_headers()
+        api_key=or_key, base_url=override_url or _scoped_key_env("OPENROUTER_BASE_URL").strip().rstrip("/") or OPENROUTER_BASE_URL, default_headers=build_or_headers()
     ), or_model
 
 

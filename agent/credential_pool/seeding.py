@@ -515,7 +515,7 @@ def _seed_from_env(provider: str, entries: list[PooledCredential]) -> tuple[bool
             token = get_env_prefer_dotenv(env_var)
             if token and seed.upsert(
                 f"env:{env_var}",
-                _env_payload(env_var=env_var, token=token, base_url=OPENROUTER_BASE_URL),
+                _env_payload(env_var=env_var, token=token, base_url=get_env_prefer_dotenv("OPENROUTER_BASE_URL").strip().rstrip("/") or OPENROUTER_BASE_URL),
             ):
                 _warn_env_ingestion_once(provider, env_var)
         return seed.result
