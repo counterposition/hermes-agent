@@ -5,6 +5,7 @@ import { type MutableRefObject, useEffect, useMemo, useRef, useState } from 'rea
 import { setInputSelection, takeInputCursor } from '../app/inputSelectionStore.js'
 import { highlightMask, highlightsStable } from '../domain/composerHighlights.js'
 import { readClipboardText, writeClipboardText } from '../lib/clipboard.js'
+import { nextPos, prevPos, seg, snapPos } from '../lib/graphemes.js'
 import { cursorLayout, offsetFromPosition } from '../lib/inputMetrics.js'
 import {
   DEFAULT_VOICE_RECORD_KEY,
@@ -12,8 +13,10 @@ import {
   isMac,
   isMacActionFallback,
   isVoiceToggleKey,
-  type ParsedVoiceRecordKey
+  type ParsedVoiceRecordKey,
+  shouldSwallowActionChordText
 } from '../lib/platform.js'
+import { applyReadlineCtrlEdit } from '../lib/readlineEdit.js'
 import { isTermuxTuiMode } from '../lib/termux.js'
 
 type InkExt = typeof Ink & {
@@ -122,58 +125,6 @@ export const hintCursorCell = (ch: string, hex?: string) => {
   const ink = 0.2126 * r + 0.7152 * g + 0.0722 * b > 140 ? '#000000' : '#ffffff'
 
   return colorize(colorize(ch, ink, 'foreground'), hintHex(hex), 'background')
-}
-
-let _seg: Intl.Segmenter | null = null
-const seg = () => (_seg ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' }))
-const STOP_CACHE_MAX = 32
-const stopCache = new Map<string, number[]>()
-
-function graphemeStops(s: string) {
-  const hit = stopCache.get(s)
-
-  if (hit) {
-    return hit
-  }
-
-  const stops = [0]
-
-  for (const { index } of seg().segment(s)) {
-    if (index > 0) {
-      stops.push(index)
-    }
-  }
-
-  if (stops.at(-1) !== s.length) {
-    stops.push(s.length)
-  }
-
-  stopCache.set(s, stops)
-
-  if (stopCache.size > STOP_CACHE_MAX) {
-    const oldest = stopCache.keys().next().value
-
-    if (oldest !== undefined) {
-      stopCache.delete(oldest)
-    }
-  }
-
-  return stops
-}
-
-function snapPos(s: string, p: number) {
-  const pos = Math.max(0, Math.min(p, s.length))
-  let last = 0
-
-  for (const stop of graphemeStops(s)) {
-    if (stop > pos) {
-      break
-    }
-
-    last = stop
-  }
-
-  return last
 }
 
 export interface TextInsertResult {
@@ -286,6 +237,13 @@ type ReturnDecisionKey = {
   super?: boolean
 }
 
+/** Paste chords: Alt+V (either case), Ctrl+V, and the macOS action modifier + V. */
+function isPasteHotkey(raw: string | undefined, key: Key, inp: string): boolean {
+  return (
+    raw === '\x1bv' || raw === '\x1bV' || raw === '\x16' || (isMac && isActionMod(key) && inp.toLowerCase() === 'v')
+  )
+}
+
 /**
  * Decide whether a Return keypress should insert a newline instead of
  * submitting. An explicit modified Enter (Shift/Ctrl, or the platform action
@@ -302,33 +260,6 @@ export function shouldInsertNewlineOnReturn(key: ReturnDecisionKey, sequence = '
   }
 
   return sequence === '\n' && (isMac || shouldPreserveCtrlJNewline())
-}
-
-function prevPos(s: string, p: number) {
-  const pos = snapPos(s, p)
-  let prev = 0
-
-  for (const stop of graphemeStops(s)) {
-    if (stop >= pos) {
-      return prev
-    }
-
-    prev = stop
-  }
-
-  return prev
-}
-
-function nextPos(s: string, p: number) {
-  const pos = snapPos(s, p)
-
-  for (const stop of graphemeStops(s)) {
-    if (stop > pos) {
-      return stop
-    }
-  }
-
-  return s.length
 }
 
 function wordLeft(s: string, p: number) {
@@ -1442,6 +1373,14 @@ export function TextInput({
     cbSubmit.current?.(text)
   }
 
+  const copySelection = () => {
+    const range = selRange()
+
+    if (range) {
+      void writeClipboardText(vRef.current.slice(range.start, range.end))
+    }
+  }
+
   // Holds keys while a submit is pending. The replay goes through this gate too, so a replayed
   // Enter queues the keys after it until its own submit has been answered.
   const queueAfterSubmit = (handler: InputHandler): InputHandler =>
@@ -1463,12 +1402,11 @@ export function TextInput({
         return
       }
 
-      if (
-        eventRaw === '\x1bv' ||
-        eventRaw === '\x1bV' ||
-        eventRaw === '\x16' ||
-        (isMac && isActionMod(k) && inp.toLowerCase() === 'v')
-      ) {
+      if (shouldSwallowActionChordText(k, inp)) {
+        return
+      }
+
+      if (isPasteHotkey(eventRaw, k, inp)) {
         flushKeyBurst()
 
         if (cbPaste.current) {
@@ -1488,14 +1426,7 @@ export function TextInput({
 
       if (isMac && isActionMod(k) && inp.toLowerCase() === 'c') {
         flushKeyBurst()
-
-        const range = selRange()
-
-        if (range) {
-          const text = vRef.current.slice(range.start, range.end)
-
-          void writeClipboardText(text)
-        }
+        copySelection()
 
         return
       }
@@ -1550,6 +1481,13 @@ export function TextInput({
 
       if (!isPrintableInput) {
         flushKeyBurst()
+      }
+
+      // Readline bare-Ctrl edits win over the word-motion mappings below; an owned no-op is consumed.
+      const readlineEdit = applyReadlineCtrlEdit(inp, k, { cursor: c, selection: range, value: v })
+
+      if (readlineEdit) {
+        return readlineEdit.changed ? commit(readlineEdit.value, readlineEdit.cursor) : undefined
       }
 
       if (mod && inp === 'z') {
