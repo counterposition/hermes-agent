@@ -197,6 +197,19 @@ class CLIStatusBarMixin:
     def _compression_count_style(count: int) -> str:
         return _threshold_style(count, ((10, "bad"), (5, "warn")), "dim")
 
+    def _reasoning_effort_label(self) -> str:
+        """Display the explicit session reasoning setting."""
+        from hermes_constants import reasoning_effort_label
+        return reasoning_effort_label(getattr(self, "reasoning_config", None))
+
+    @staticmethod
+    def _status_bar_model_segment(model_short: str, reasoning_label: str, width: int, *, styled: bool) -> list:
+        """The model segment; the reasoning effort rides beside it from the medium tier up."""
+        seg = [(_SB, " ☤ "), (_STRONG, model_short)] if styled else [("", f"☤ {model_short}")]
+        if width >= 52 and reasoning_label:
+            seg.append((_DIM if styled else "", f" ({reasoning_label})"))
+        return seg
+
     def _build_context_bar(self, percent_used: Optional[int], width: int = 10) -> str:
         safe_percent = max(0, min(100, percent_used or 0))
         filled = round((safe_percent / 100) * width)
@@ -263,6 +276,7 @@ class CLIStatusBarMixin:
         snapshot = {
             "model_name": model_name,
             "model_short": model_short,
+            "reasoning_label": self._reasoning_effort_label(),
             "duration": format_duration_compact(elapsed_seconds),
             "session_title": self._get_status_bar_session_title(),
             "prompt_elapsed": self._format_prompt_elapsed(
@@ -1110,10 +1124,7 @@ class CLIStatusBarMixin:
                 add(name, style(count) if callable(style) else style, f"{glyph} {count}")
 
         if _ok("model"):
-            if styled:
-                segs.append([(_SB, " ☤ "), (_STRONG, model_short)])
-            else:
-                segs.append([("", f"☤ {model_short}")])
+            segs.append(self._status_bar_model_segment(model_short, snapshot.get("reasoning_label") or "", width, styled=styled))
         narrow, wide = width < 52, width >= 76
         if narrow:
             # Narrow bars put duration ahead of the goal segment; the other tiers reverse it.
