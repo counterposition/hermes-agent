@@ -8,7 +8,15 @@ import { useEffect, useRef } from 'react'
 import { DASHBOARD_TUI_MODE, NATIVE_MODE } from '../config/env.js'
 import { DOUBLE_ESC_MS, TYPING_IDLE_MS } from '../config/timing.js'
 import { t } from '../i18n/runtime.js'
-import { isAction, isCopyShortcut, isMac, isMacActionFallback, isVoiceToggleKey } from '../lib/platform.js'
+import {
+  type ChordKey,
+  isAction,
+  isBareCtrl,
+  isCopyShortcut,
+  isMac,
+  isRedrawChord,
+  isVoiceToggleKey
+} from '../lib/platform.js'
 import { computePrecisionWheelStep, initPrecisionWheel } from '../lib/precisionWheel.js'
 import { computeWheelStep, initWheelAccelForHost } from '../lib/wheelAccel.js'
 import { closeWidget, dispatchWidgetInput } from '../sdk/host.js'
@@ -317,6 +325,35 @@ export function shouldFallThroughForScroll(key: {
   }
 
   return false
+}
+
+export type ExplicitExitChordAction = 'composer' | 'exit'
+
+export function getExplicitExitChordAction(
+  key: ChordKey,
+  ch: string,
+  composerHasDraft: boolean,
+  mac = isMac
+): ExplicitExitChordAction | null {
+  if (ch.toLowerCase() !== 'd') {
+    return null
+  }
+
+  // Bare Ctrl+D is the terminal EOF convention on every platform (Ghostty takes
+  // Cmd+D for split panes, so Cmd is no substitute on macOS); macOS also accepts
+  // explicit Cmd via key.super, never the ambiguous Option/meta form. Bare Ctrl is
+  // the same shape the composer's readline delete-char keys off, so global
+  // arbitration and composer editing can never disagree about who owns a
+  // Ctrl+D-family event (Ctrl+Shift+D and Ctrl+Alt+D from CSI-u terminals are
+  // neither exit nor delete-char).
+  if (!isBareCtrl(key) && !(mac && key.super === true)) {
+    return null
+  }
+
+  // Exit only from an empty composer (#116443). While a draft exists the
+  // composer owns the chord: readline delete-char for Ctrl+D, a swallowed
+  // no-op for Cmd+D.
+  return composerHasDraft ? 'composer' : 'exit'
 }
 
 export function applyVoiceRecordResponse(
@@ -719,6 +756,24 @@ export function useInputHandlers(ctx: InputHandlerContext): InputHandlerResult {
     overlay.rewind ||
     overlay.subscription
 
+  // An explicit exit chord exits only from an empty composer (in the embedded dashboard TUI it starts
+  // a new session instead); while a draft exists the composer owns it. True when the chord was ours.
+  const handleExitChord = (key: ChordKey, ch: string, sid: null | string): boolean => {
+    const action = getExplicitExitChordAction(key, ch, composerHasDraft(cState))
+
+    if (action === 'exit') {
+      handleIdleHotkeyExit(actions, DASHBOARD_TUI_MODE, () => {
+        gateway.gw.publishLocalEvent({
+          payload: { reason: 'idle_exit_hotkey' },
+          session_id: sid ?? undefined,
+          type: 'dashboard.new_session_requested'
+        })
+      })
+    }
+
+    return action !== null
+  }
+
   useInput((ch, key, event) => {
     const navigateCompletions =
       (key.upArrow || key.downArrow) && cState.completions.length && cState.input && cState.historyIdx === null
@@ -1003,19 +1058,11 @@ export function useInputHandlers(ctx: InputHandlerContext): InputHandlerResult {
       })
     }
 
-    // Ctrl+D is the terminal EOF convention: exit only from an empty composer, on every
-    // platform (macOS's action modifier is Cmd, which Ghostty consumes for split panes).
-    if ((isAction(key, ch, 'd') || isMacActionFallback(key, ch, 'd')) && !composerHasDraft(cState)) {
-      return handleIdleHotkeyExit(actions, DASHBOARD_TUI_MODE, () => {
-        gateway.gw.publishLocalEvent({
-          payload: { reason: 'idle_exit_hotkey' },
-          session_id: live.sid ?? undefined,
-          type: 'dashboard.new_session_requested'
-        })
-      })
+    if (handleExitChord(key, ch, live.sid)) {
+      return
     }
 
-    if (isAction(key, ch, 'l')) {
+    if (isRedrawChord(key, ch)) {
       clearSelection()
       forceRedraw(terminal.stdout ?? process.stdout)
 
