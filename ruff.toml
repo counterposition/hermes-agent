@@ -1,5 +1,7 @@
 # Same as Black.
 line-length = 88
+# Explicit file lists (the changed-files lint) honour the exclusions too.
+force-exclude = true
 indent-width = 4
 
 # The oldest Python we support (requires-python): quote-stripping (UP037) and every other
@@ -33,6 +35,8 @@ exclude = [
     ".venv",
     ".vscode",
     "__pypackages__",
+    # Vendored py-fsrs stays byte-identical to its upstream tag (its README.md).
+    "optional-skills/research/tutor/scripts/_vendor/**",
   ]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
