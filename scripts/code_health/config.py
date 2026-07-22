@@ -43,7 +43,8 @@ METRIC_FIX = {
     " judged); fix the syntax, or report the measurer bug",
 }
 
-PY_EXCLUDE = ("apps/docs/*", "*/node_modules/*", "node_modules/*")
+# Vendored py-fsrs stays byte-identical to its upstream tag (its README.md).
+PY_EXCLUDE = ("apps/docs/*", "*/node_modules/*", "node_modules/*", "optional-skills/research/tutor/scripts/_vendor/*")
 TS_EXCLUDE = PY_EXCLUDE + ("*.d.ts", "*/dist/*", "*/build/*", "*/generated/*", "*.generated.ts")
 TESTS = ("tests/*", "*/tests/*", "tests-js/*", "*/conftest.py")
 # One-shot processes that serve a single profile (CI/release scripts, skill scripts run as a
