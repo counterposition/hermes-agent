@@ -981,6 +981,27 @@ class TestBuildAnthropicKwargs:
         assert kwargs["max_tokens"] >= 16000 + 4096
         assert "output_config" not in kwargs
 
+    @pytest.mark.parametrize(("effort", "budget"), [("ultra", 32000), ("max", 32000), ("minimal", 4000)])
+    def test_every_effort_gets_its_legacy_manual_budget(self, effort, budget):
+        """No accepted effort may fall through to the 8000-token medium default."""
+        kwargs = build_anthropic_kwargs(
+            model="claude-sonnet-4-20250514",
+            messages=[{"role": "user", "content": "think hard"}],
+            tools=None,
+            max_tokens=4096,
+            reasoning_config={"enabled": True, "effort": effort},
+        )
+        assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": budget}
+        assert kwargs["temperature"] == 1
+        assert kwargs["max_tokens"] >= budget + 4096
+        assert "output_config" not in kwargs
+
+    def test_every_valid_effort_has_a_legacy_manual_budget(self):
+        from agent.anthropic_adapter import THINKING_BUDGET
+        from hermes_constants import VALID_REASONING_EFFORTS
+
+        assert set(VALID_REASONING_EFFORTS) <= set(THINKING_BUDGET)
+
     def test_reasoning_config_maps_to_adaptive_thinking_for_4_6_models(self):
         kwargs = build_anthropic_kwargs(
             model="claude-opus-4-6",
