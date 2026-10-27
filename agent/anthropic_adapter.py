@@ -78,7 +78,10 @@ def _require_sdk(purpose: str, verb: str = "Install it with"):
 
 logger = logging.getLogger(__name__)
 
-THINKING_BUDGET = {"xhigh": 32000, "high": 16000, "medium": 8000, "low": 4000}
+THINKING_BUDGET = {
+    "persistent": 32000, "ultra": 32000, "max": 32000, "xhigh": 32000, "high": 16000, "medium": 8000, "low": 4000,
+    "minimal": 4000,
+}
 _THINKING_REPLY_RESERVE = 4096  # output left for the visible answer: thinking is billed against max_tokens
 _MIN_THINKING_BUDGET = 1024  # Anthropic's documented floor for budget_tokens
 # Hermes effort -> Anthropic adaptive-thinking effort (output_config.effort). 4.7+ exposes
