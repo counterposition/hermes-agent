@@ -1,6 +1,10 @@
 {
   "title": "note-taking",
   "pages": [
-    "note-taking-obsidian"
+    "note-taking-json-canvas",
+    "note-taking-obsidian",
+    "note-taking-obsidian-bases",
+    "note-taking-obsidian-cli",
+    "note-taking-obsidian-markdown"
   ]
 }
